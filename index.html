@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Garden | Final Version</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-garden: #f0f9ff;
+            --stem: #059669;
+            --flower: #f472b6;
+            --text: #1e293b;
+            --danger: #ef4444;
+            --petal-color: #fca5a5;
+        }
+
+        body {
+            background-color: var(--bg-garden);
+            color: var(--text);
+            font-family: 'Quicksand', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .garden-area {
+            position: relative;
+            width: 300px;
+            height: 350px;
+            background: linear-gradient(to bottom, #bae6fd 0%, #f0f9ff 100%);
+            border-radius: 150px 150px 20px 20px;
+            border: 8px solid white;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+
+        .plant-container { position: relative; display: flex; flex-direction: column; align-items: center; }
+        .stem { 
+            width: 10px; background: var(--stem); border-radius: 5px; 
+            height: 0; transition: height 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+        }
+        .flower { 
+            width: 45px; height: 45px; background: var(--flower); border-radius: 50%; 
+            position: absolute; top: -40px; transform: scale(0); transition: transform 0.6s;
+            box-shadow: 0 0 15px rgba(244, 114, 182, 0.3);
+            z-index: 2;
+        }
+        .seed { width: 24px; height: 12px; background: #78350f; border-radius: 50%; z-index: 1; }
+
+        .petal {
+            position: absolute;
+            background-color: var(--petal-color);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            opacity: 0;
+            animation: fallAndFade 3s linear forwards;
+            z-index: 0;
+        }
+
+        @keyframes fallAndFade {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            100% { transform: translate(var(--x-end), var(--y-end)) rotate(720deg); opacity: 0; }
+        }
+
+
+        .ui-panel {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input[type="text"] {
+            flex: 1; padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; outline: none;
+        }
+        input[type="text"]:focus { border-color: var(--stem); }
+        
+        .btn-add { 
+            background: var(--stem); color: white; border: none; padding: 10px 18px; 
+            border-radius: 10px; cursor: pointer; font-weight: bold;
+        }
+
+        .habit-list { list-style: none; padding: 0; }
+        .habit-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px; border-bottom: 1px solid #f1f5f9;
+        }
+
+        .habit-text { flex: 1; margin-left: 10px; font-size: 1rem; }
+        .btn-delete { 
+            color: var(--danger); background: none; border: none; cursor: pointer; 
+            font-size: 0.75rem; font-weight: bold; opacity: 0.6;
+        }
+        .btn-delete:hover { opacity: 1; }
+
+        .stats { text-align: center; margin-top: 20px; font-weight: bold; color: var(--stem); }
+    </style>
+</head>
+<body>
+
+    <h1>Digital Garden 🌿</h1>
+    
+    <div class="garden-area" id="gardenArea">
+        <div class="plant-container">
+            <div class="flower" id="flower"></div>
+            <div class="stem" id="stem"></div>
+            <div class="seed"></div>
+        </div>
+    </div>
+
+    <div class="ui-panel">
+        <div class="input-group">
+            <input type="text" id="habitInput" placeholder="Novo hábito (ex: Meditar por 10min)">
+            <button class="btn-add" onclick="addHabit()">Cultivar</button>
+        </div>
+
+        <ul class="habit-list" id="habitList"></ul>
+
+        <div class="stats" id="statusLabel">Carregando jardim...</div>
+    </div>
+
+    <audio id="checkSound" src="https://assets.mixkit.co/sfx/preview/mixkit-positive-interface-click-1122.mp3"></audio>
+    <audio id="bloomSound" src="https://assets.mixkit.co/sfx/preview/mixkit-game-bonus-chime-2-2061.mp3"></audio>
+
+    <script>
+        let habits = JSON.parse(localStorage.getItem('myDigitalGarden')) || [];
+        let hasBloomedBefore = false;
+
+        const checkSound = document.getElementById('checkSound');
+        const bloomSound = document.getElementById('bloomSound');
+
+        window.onload = renderHabits;
+
+        function saveToLocalStorage() {
+            localStorage.setItem('myDigitalGarden', JSON.stringify(habits));
+        }
+
+        function addHabit() {
+            const input = document.getElementById('habitInput');
+            if (input.value.trim() === "") return;
+
+            const habit = {
+                id: Date.now(),
+                text: input.value,
+                completed: false
+            };
+
+            habits.push(habit);
+            input.value = "";
+            saveToLocalStorage();
+            renderHabits();
+        }
+
+        function deleteHabit(id) {
+            habits = habits.filter(h => h.id !== id);
+            saveToLocalStorage();
+            renderHabits();
+        }
+
+        function toggleHabit(id) {
+            const habit = habits.find(h => h.id === id);
+            if (habit) habit.completed = !habit.completed;
+            checkSound.play(); 
+            saveToLocalStorage();
+            renderHabits();
+        }
+
+        function renderHabits() {
+            const list = document.getElementById('habitList');
+            list.innerHTML = "";
+
+            habits.forEach(habit => {
+                const li = document.createElement('li');
+                li.className = 'habit-item';
+                li.innerHTML = `
+                    <input type="checkbox" ${habit.completed ? 'checked' : ''} onchange="toggleHabit(${habit.id})">
+                    <span class="habit-text" style="${habit.completed ? 'text-decoration: line-through; color: #94a3b8' : ''}">${habit.text}</span>
+                    <button class="btn-delete" onclick="deleteHabit(${habit.id})">REMOVER</button>
+                `;
+                list.appendChild(li);
+            });
+
+            updatePlant();
+        }
+
+        function updatePlant() {
+            const stem = document.getElementById('stem');
+            const flower = document.getElementById('flower');
+            const statusLabel = document.getElementById('statusLabel');
+            const gardenArea = document.getElementById('gardenArea');
+
+            if (habits.length === 0) {
+                stem.style.height = "0px";
+                flower.style.transform = "scale(0)";
+                statusLabel.innerText = "Adiciona hábitos para o teu jardim crescer! ";
+                hasBloomedBefore = false; 
+                return;
+            }
+
+            const completed = habits.filter(h => h.completed).length;
+            const percentage = (completed / habits.length);
+
+            const maxHeight = 250;
+            stem.style.height = (percentage * maxHeight) + "px";
+
+            if (percentage === 1 && habits.length > 0) {
+                if (!hasBloomedBefore) { 
+                    bloomSound.play();
+                    triggerPetalFall(gardenArea);
+                    hasBloomedBefore = true;
+                }
+                flower.style.transform = "scale(1)";
+                statusLabel.innerText = "Jardim em flor! Parabéns! ✨";
+            } else {
+                flower.style.transform = "scale(0)";
+                statusLabel.innerText = `Progresso: ${completed} de ${habits.length} tarefas feitas`;
+                hasBloomedBefore = false; 
+            }
+        }
+
+
+        function triggerPetalFall(container) {
+            const numPetals = 15; 
+            for (let i = 0; i < numPetals; i++) {
+                const petal = document.createElement('div');
+                petal.className = 'petal';
+
+
+                const startX = Math.random() * 40 - 20; 
+                const startY = -40; 
+
+ 
+                const endX = startX + (Math.random() * 100 - 50); 
+                const endY = 300 + Math.random() * 50; 
+
+                petal.style.left = `${150 + startX}px`;
+                petal.style.top = `${50 + startY}px`; 
+                petal.style.setProperty('--x-end', `${endX}px`);
+                petal.style.setProperty('--y-end', `${endY}px`);
+                petal.style.animationDelay = `${Math.random() * 0.8}s`; 
+
+                container.appendChild(petal);
+
+
+                petal.addEventListener('animationend', () => petal.remove());
+            }
+        }
+    </script>
+</body>
+</html>
